@@ -1,11 +1,44 @@
-# voip24h-sip-gateway
-[![NPM version](https://img.shields.io/npm/v/voip24h-sip-gateway.svg?style=flat)](https://www.npmjs.com/package/voip24h-sip-gateway)
+# sip-gateway
+
+Thư viện gọi SIP qua WebRTC trên plugin SIP của Janus. Tách từ
+[voip24h-sip-gateway](https://github.com/Voip24h-Corp/voip24h-sip-gateway) bản 1.1.0; API giữ nguyên
+(`Voip24hModule`, `EventSipGateway`), chỉ đổi tên package.
 
 ## Mục lục
 
+- [Thay đổi so với voip24h-sip-gateway](#thay-đổi-so-với-voip24h-sip-gateway)
 - [Tính năng và các Event](#tính-năng-và-các-event)
 - [Cài đặt](#cài-đặt)
 - [Sử dụng](#sử-dụng)
+
+## Thay đổi so với voip24h-sip-gateway
+
+### 1.2.0 — SDP gọn để INVITE không vượt MTU
+
+**Triệu chứng:** máy nhánh đăng ký thành công nhưng mọi cuộc gọi đi kết thúc bằng
+`408 Request Timeout` sau khoảng 32 giây, trong khi cùng máy nhánh đó gọi bằng softphone
+thường (MicroSIP…) vẫn bình thường.
+
+**Nguyên nhân:** plugin SIP của Janus chép gần như nguyên văn SDP của trình duyệt sang INVITE
+gửi tổng đài. Chrome nhét vào đó các dòng chỉ dành cho WebRTC (`a=extmap`, `a=msid`, codec
+`red`, `a=rtcp-fb`, `a=rtcp-xr`, `telephone-event/48000`), nên INVITE đầu đã ~1430 byte. Tổng đài
+Issabel/FreePBX thách xác thực INVITE (`401`), và INVITE gửi lại kèm `Authorization` lên ~1600
+byte — vượt MTU 1500, bị phân mảnh UDP. Mảnh bị rơi ở NAT hay trên đường truyền thì tổng đài
+không bao giờ nhận được INVITE đó. REGISTER nhỏ nên vẫn thành công, khiến lỗi trông như ở chỗ khác.
+
+**Sửa:** `src/sdp.js` (`slimSdpForSip`) bỏ các dòng trên khỏi phần `m=audio` qua hook
+`customizeSdp` của janus.js, cho cả offer (gọi đi) lẫn answer (nhận cuộc gọi). Codec thoại
+(opus, G722, PCMU, PCMA), CN, DTMF `telephone-event/8000` và mọi dòng ICE/DTLS giữ nguyên.
+Trên lần bắt gói thật, SDP gửi tổng đài giảm 826 → 344 byte; INVITE kèm xác thực ~1600 → ~1120 byte.
+
+Muốn SDP nguyên bản (để gỡ lỗi) thì tắt trước khi gọi:
+
+```js
+const module = Voip24hModule.getInstance();
+module.slimSdp = false;
+```
+
+Kiểm thử: `npm test` (Node ≥ 20).
 
 ## Tính năng và các Event
 | Chức năng | Mô tả |
@@ -50,20 +83,20 @@
 | Closing | • Kiểm tra sự kiện mất tính hiệu do tắt trang.|
 
 ## Cài đặt
-Sử dụng npm:
+Package không đăng trên npm; cài thẳng từ GitHub (ghim theo tag):
 ```bash
-$ npm install voip24h-sip-gateway
+$ npm install github:PhuongTran3110c/sip-gateway#v1.2.0
 ```
-Sử dụng yarn:
+Sử dụng pnpm:
 ```bash
-$ yarn add voip24h-sip-gateway
+$ pnpm add github:PhuongTran3110c/sip-gateway#v1.2.0
 ```
 
 ## Sử dụng
-• Import thư viện voip24h-sip-gateway vào
+• Import thư viện sip-gateway vào
 
   ```
-  import { Voip24hModule, EventSipGateway } from 'voip24h-sip-gateway';
+  import { Voip24hModule, EventSipGateway } from 'sip-gateway';
   ```
 • Khởi chạy thư viện bằng cách gọi `Voip24hModule.getInstance()` và `initializeModule();` trong function 'cha' của hệ thống và truyền chuỗi `'all'` để bật debug
 
