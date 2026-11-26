@@ -1,6 +1,6 @@
 {
 	"name": "sip-gateway",
-	"version": "1.2.0",
+	"version": "1.2.1",
 	"description": "WebRTC SIP client on the Janus SIP plugin (fork of voip24h-sip-gateway)",
 	"main": "src/voip24h_module.js",
 	"scripts": {

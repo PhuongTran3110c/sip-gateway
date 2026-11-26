@@ -13,6 +13,13 @@ Thư viện gọi SIP qua WebRTC trên plugin SIP của Janus. Tách từ
 
 ## Thay đổi so với voip24h-sip-gateway
 
+### 1.2.1 — báo lại sự kiện mất kết nối Janus
+
+Từ 1.1.0, lỗi phiên Janus đi qua `_handleJanusError`, hàm này bỏ về sớm khi `checkDevice`
+đang `true` (mặc định) — nên mất kết nối tới Janus không phát sự kiện nào và giao diện vẫn
+báo "đã đăng ký". 1.2.1 phát lại như bản 1.0.x: `ServerDown` khi mất kết nối
+(`{ error }`), `Error` với mọi lỗi phiên khác (`{ error }`).
+
 ### 1.2.0 — SDP gọn để INVITE không vượt MTU
 
 **Triệu chứng:** máy nhánh đăng ký thành công nhưng mọi cuộc gọi đi kết thúc bằng

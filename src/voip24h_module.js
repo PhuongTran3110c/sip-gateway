@@ -89,6 +89,7 @@ class Voip24hModule {
                         success: () => this._attachPlugin(resolve, reject),
                         error: (error) => {
                             Janus.error(error);
+                            this._pushJanusFailure(error);
                             this._handleJanusError(error);
                             reject(error);
                         },
@@ -380,6 +381,26 @@ class Voip24hModule {
 
         // RẤT QUAN TRỌNG: đánh dấu đã sẵn sàng cho call mới
         this.readyForNext = true;
+    }
+
+    /**
+     * Báo lỗi phiên Janus ra ngoài như bản 1.0.x đã làm.
+     *
+     * `_handleJanusError` bên dưới bỏ về sớm khi `checkDevice` đang `true` — tức là gần như
+     * luôn luôn — nên từ 1.1.0 mất kết nối tới Janus không còn phát sự kiện nào: giao diện
+     * vẫn báo "đã đăng ký" trong khi mọi cuộc gọi sau đó đều hỏng. Tách riêng ra đây để
+     * không phụ thuộc vào cờ kiểm tra thiết bị.
+     */
+    _pushJanusFailure(error) {
+        const pushEvent = this.statusCallCurrent?.onmessageOutSide;
+        if (typeof pushEvent !== "function") {
+            return;
+        }
+        if (String(error).includes("Lost connection to the server")) {
+            pushEvent(EventSipGateway.ServerDown, { error });
+        } else {
+            pushEvent(EventSipGateway.Error, { error });
+        }
     }
 
     _handleJanusError(error) {
