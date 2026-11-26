@@ -1,5 +1,6 @@
 import Janus from "janus-gateway-with-adapter";
 import { EventSipGateway, EventHangup } from "./EventSipGateway";
+import { slimSdpForSip } from "./sdp";
 import $, { error } from "jquery";
 
 class Voip24hModule {
@@ -33,6 +34,16 @@ class Voip24hModule {
         this.debug = "false";
         this.inCall = false;        // đang có call active
         this.readyForNext = true;   // Janus đã cleanup xong, cho phép call tiếp
+        // Bỏ các dòng chỉ dành cho WebRTC khỏi SDP để INVITE không vượt MTU — xem ./sdp.js.
+        // Đặt `false` nếu cần SDP nguyên bản để gỡ lỗi.
+        this.slimSdp = true;
+    }
+
+    /** Hook `customizeSdp` của janus.js: chạy trước setLocalDescription cho cả offer lẫn answer. */
+    _customizeSdp = (jsep) => {
+        if (this.slimSdp && jsep && typeof jsep.sdp === "string") {
+            jsep.sdp = slimSdpForSip(jsep.sdp);
+        }
     }
 
     _setServer() {
@@ -460,6 +471,7 @@ class Voip24hModule {
         return new Promise((resolve) => {
             handle.createOffer({
             tracks,
+            customizeSdp: this._customizeSdp,
             success: (jsep) => {
                 Janus.debug("Got SDP!", jsep);
                 const body = { request: "call", uri: usernameAc, autoaccept_reinvites: false };
@@ -500,6 +512,7 @@ class Voip24hModule {
     
             handle.createOffer({
                 tracks: tracks,
+                customizeSdp: this._customizeSdp,
                 success: (jsep) => {
                     Janus.debug("Got SDP!", jsep);
                     const body = { request: "call", uri: usernameAc, autoaccept_reinvites: false };
@@ -537,6 +550,7 @@ class Voip24hModule {
             sipcallAction({
                 jsep: this.dataJsep,
                 tracks: tracks,
+                customizeSdp: this._customizeSdp,
                 success: function (dataJsep) {
                     Janus.debug("Got SDP " + dataJsep.type + "! audio="+ doAudio + ":", dataJsep);
                     sipcall.doAudio = doAudio;
@@ -960,6 +974,7 @@ class Voip24hModule {
             sipcallAction({
                 jsep: this.dataJsepHelper,
                 tracks: tracks,
+                customizeSdp: this._customizeSdp,
                 success: function (dataJsepHelper) {
                     Janus.debug("Got SDP " + dataJsepHelper.type + "! audio="+ doAudio + ":", dataJsepHelper);
                     sipcall.doAudio = doAudio;
